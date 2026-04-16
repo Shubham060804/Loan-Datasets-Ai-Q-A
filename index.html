@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Dataset Analyzer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#09090b;--bg2:#0f0f12;--bg3:#141418;--bg4:#1a1a1f;--bg5:#222228;
+  --border:#252529;--border2:#323238;--border3:#3f3f47;
+  --text:#f2f2f3;--text2:#9898a6;--text3:#5a5a6a;--text4:#3a3a48;
+  --accent:#7c3aed;--accent2:#8b5cf6;--accent3:#a78bfa;
+  --accentbg:rgba(124,58,237,0.1);--accentborder:rgba(139,92,246,0.3);
+  --green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;
+  --font:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;
+  --mono:'JetBrains Mono','Fira Code','Cascadia Code',monospace;
+}
+.lm{
+  --bg:#f8f8fc;--bg2:#ffffff;--bg3:#f2f2f6;--bg4:#ebebf0;--bg5:#e2e2e8;
+  --border:#e2e2e8;--border2:#d4d4dc;--border3:#c0c0cc;
+  --text:#0a0a0f;--text2:#52525f;--text3:#9898a8;--text4:#c4c4d0;
+  --accentbg:rgba(124,58,237,0.07);--accentborder:rgba(124,58,237,0.2);
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;overflow:hidden;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.shell{display:flex;height:100%}
+
+/* STATUS BAR */
+#status-bar{position:fixed;top:0;left:0;right:0;height:28px;background:var(--accent);display:flex;align-items:center;justify-content:center;gap:12px;font-size:11.5px;font-weight:500;color:#fff;z-index:200;transition:all .3s}
+#status-bar.offline{background:#ef4444}
+#status-bar.checking{background:var(--amber);color:#000}
+.status-dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse2 2s infinite}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* SIDEBAR */
+.sb{width:248px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:width .22s cubic-bezier(.4,0,.2,1);overflow:hidden;flex-shrink:0;margin-top:28px}
+.sb.collapsed{width:0;border-right:none}
+.sb-top{padding:12px 10px 8px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:9px;white-space:nowrap;overflow:hidden}
+.brand-mark{width:28px;height:28px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;color:#fff}
+.brand-name{font-size:15px;font-weight:600;color:var(--text);letter-spacing:-.2px}
+.brand-ver{font-size:10px;color:var(--accent3);font-weight:500;background:var(--accentbg);padding:1px 6px;border-radius:20px;border:1px solid var(--accentborder);margin-left:2px}
+.ib{width:28px;height:28px;border-radius:7px;background:transparent;border:1px solid transparent;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;font-size:13px}
+.ib:hover{background:var(--bg4);color:var(--text2);border-color:var(--border2)}
+.new-btn{margin:10px 10px 6px;padding:9px 12px;border-radius:9px;background:var(--accent);border:none;color:#fff;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .15s}
+.new-btn:hover{background:var(--accent2);transform:translateY(-1px)}
+.sb-section{padding:12px 12px 4px;font-size:10.5px;font-weight:600;color:var(--text4);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.ch-item{padding:7px 10px;margin:1px 6px;border-radius:8px;cursor:pointer;color:var(--text3);font-size:12.5px;transition:all .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid transparent;display:flex;align-items:center;gap:7px}
+.ch-item:hover{background:var(--bg3);color:var(--text2)}
+.ch-item.active{background:var(--bg4);color:var(--text);border-color:var(--border2)}
+.ch-pin{width:5px;height:5px;border-radius:50%;background:var(--accent3);flex-shrink:0}
+.sb-spacer{flex:1}
+.sb-bottom{padding:10px;border-top:1px solid var(--border)}
+.user-row{display:flex;align-items:center;gap:9px;padding:6px;border-radius:8px;cursor:pointer;transition:all .15s}
+.user-row:hover{background:var(--bg3)}
+.av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;color:#fff}
+.av-u{background:linear-gradient(135deg,#7c3aed,#2563eb)}
+.av-ai{background:linear-gradient(135deg,#7c3aed,#4f46e5)}
+.u-name{font-size:12.5px;font-weight:500;color:var(--text)}
+.u-plan{font-size:10px;color:var(--accent3);background:var(--accentbg);border:1px solid var(--accentborder);padding:1px 6px;border-radius:10px;display:inline-block;margin-top:2px;font-weight:600}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg);margin-top:28px}
+.topbar{height:48px;padding:0 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;background:var(--bg2);flex-shrink:0}
+.tb-title{flex:1;font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;background:var(--bg4);border:1px solid var(--border2);cursor:pointer;transition:all .15s;font-size:12px;font-weight:500;color:var(--text2)}
+.model-pill:hover{border-color:var(--border3)}
+.online-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.dot-green{background:var(--green)}
+.dot-red{background:var(--red)}
+.dot-amber{background:var(--amber)}
+.mode-toggle{display:flex;background:var(--bg4);border:1px solid var(--border2);border-radius:8px;overflow:hidden}
+.mt-btn{padding:4px 10px;font-size:11px;font-weight:500;color:var(--text3);cursor:pointer;border:none;background:transparent;transition:all .15s}
+.mt-btn.on{background:var(--bg5);color:var(--text);border-radius:7px}
+
+/* MESSAGES */
+.msgs{flex:1;overflow-y:auto;padding:16px 0 8px;scroll-behavior:smooth}
+.msgs::-webkit-scrollbar{width:3px}
+.msgs::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+.msg-row{padding:5px 18px;display:flex;gap:10px}
+.msg-row.user{flex-direction:row-reverse}
+@keyframes fu{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msg-row.new{animation:fu .22s ease forwards;opacity:0}
+.m-av{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-top:1px;color:#fff}
+.bubble{max-width:76%;padding:10px 14px;border-radius:13px;font-size:13.5px;line-height:1.65}
+.bubble.user{background:var(--accent);color:#fff;border-radius:13px 13px 4px 13px}
+.bubble.ai{background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:13px 13px 13px 4px}
+.bubble p{margin:0 0 7px}.bubble p:last-child{margin:0}
+.bubble code{background:rgba(0,0,0,.3);color:#c4b5fd;padding:1px 5px;border-radius:4px;font-size:12px;font-family:var(--mono)}
+.bubble.user code{background:rgba(0,0,0,.2);color:#e9d5ff}
+.lm .bubble.ai code{background:rgba(124,58,237,.08);color:#6d28d9}
+.msg-meta{font-size:10.5px;color:var(--text4);margin-top:4px;padding:0 4px;display:flex;align-items:center;gap:6px}
+.msg-row.user .msg-meta{justify-content:flex-end}
+.meta-model{background:var(--bg4);border:1px solid var(--border2);color:var(--text3);padding:1px 6px;border-radius:10px;font-size:10px}
+.meta-lat{color:var(--text4)}
+
+/* RICH OUTPUTS */
+.code-block{margin:8px 0;border-radius:10px;overflow:hidden;border:1px solid var(--border2)}
+.code-head{padding:7px 12px;background:var(--bg4);border-bottom:1px solid var(--border2);display:flex;align-items:center;gap:8px}
+.lang-dot{width:8px;height:8px;border-radius:50%}
+.lang-label{font-size:11px;font-weight:500;color:var(--text3);flex:1}
+.cp-btn{padding:2px 9px;border-radius:5px;border:1px solid var(--border3);background:transparent;color:var(--text3);cursor:pointer;font-size:11px;font-weight:500;transition:all .15s}
+.cp-btn:hover{background:var(--bg5);color:var(--text2)}
+.code-body{padding:12px 14px;background:var(--bg);font-family:var(--mono);font-size:11.5px;line-height:1.7;color:#e2e8f0;overflow-x:auto;white-space:pre}
+.lm .code-body{background:#f8f8fc;color:#1e1e2e}
+.tbl-wrap{margin:8px 0;border-radius:10px;overflow:hidden;border:1px solid var(--border2)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:7px 11px;background:var(--bg4);color:var(--text3);font-weight:500;text-align:left;font-size:11px;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--border2)}
+td{padding:7px 11px;color:var(--text);border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(124,58,237,.04)}
+.stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.stat-card{padding:10px 12px;border-radius:10px;background:var(--bg4);border:1px solid var(--border2)}
+.stat-val{font-size:20px;font-weight:600;color:var(--text);letter-spacing:-.5px}
+.stat-lbl{font-size:11px;color:var(--text3);margin-top:2px}
+.stat-chg{font-size:11px;font-weight:500;margin-top:3px}
+.up{color:var(--green)}.dn{color:var(--red)}
+.insight-card{margin:8px 0;padding:11px 14px;border-radius:10px;border:1px solid var(--accentborder);background:var(--accentbg)}
+.insight-label{font-size:10px;font-weight:600;color:var(--accent3);letter-spacing:.07em;text-transform:uppercase;margin-bottom:4px}
+.insight-text{font-size:13px;color:var(--text2);line-height:1.55}
+
+/* TYPING */
+.typing-row{padding:5px 18px;display:flex;gap:10px}
+@keyframes tp{0%,80%,100%{transform:scale(.55);opacity:.3}40%{transform:scale(1);opacity:1}}
+.tdots{display:flex;gap:4px;padding:11px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:13px 13px 13px 4px;align-items:center}
+.td{width:5px;height:5px;border-radius:50%;background:var(--text3);animation:tp 1.3s ease-in-out infinite}
+.td:nth-child(2){animation-delay:.18s}.td:nth-child(3){animation-delay:.36s}
+
+/* EMPTY */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+.empty-orb{width:56px;height:56px;border-radius:16px;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px;font-size:26px;color:#fff}
+.empty-h{font-size:22px;font-weight:600;color:var(--text);letter-spacing:-.4px;margin-bottom:6px}
+.empty-sub{font-size:14px;color:var(--text3);max-width:360px;line-height:1.6;margin-bottom:20px}
+.ds-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:480px;margin-bottom:20px}
+.ds-btn{padding:8px 10px;border:1px solid var(--border2);border-radius:9px;background:var(--bg3);cursor:pointer;text-align:left;transition:all .15s;color:var(--text2);font-size:11.5px}
+.ds-btn:hover{background:var(--bg4);border-color:var(--border3);color:var(--text)}
+.ds-btn strong{display:block;font-size:12px;font-weight:500;color:var(--text);margin-bottom:2px}
+.sugg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:440px;width:100%}
+.sugg{padding:11px 13px;border:1px solid var(--border2);border-radius:10px;background:var(--bg3);cursor:pointer;text-align:left;transition:all .16s}
+.sugg:hover{background:var(--bg4);border-color:var(--border3);transform:translateY(-1px)}
+.sugg-icon{font-size:15px;margin-bottom:5px;display:block}
+.sugg-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.sugg-desc{font-size:11.5px;color:var(--text3);line-height:1.4}
+
+/* INPUT */
+.input-zone{padding:10px 14px 12px;border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0}
+.input-box{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;overflow:hidden;transition:border-color .15s}
+.input-box:focus-within{border-color:var(--accent2)}
+.input-top{display:flex;align-items:flex-end;padding:9px 10px 7px;gap:8px}
+.ta{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:13.5px;font-family:var(--font);resize:none;max-height:110px;min-height:22px;line-height:1.55;padding:2px 0}
+.ta::placeholder{color:var(--text4)}
+.send{width:33px;height:33px;border-radius:9px;background:var(--accent);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .16s;opacity:.35;font-size:15px}
+.send.on{opacity:1}
+.send:hover.on{background:var(--accent2);transform:scale(1.06)}
+.input-btm{padding:5px 10px 7px;display:flex;align-items:center;gap:5px;border-top:1px solid var(--border);flex-wrap:wrap}
+.tool-btn{display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text3);font-size:11.5px;font-weight:500;cursor:pointer;transition:all .14s}
+.tool-btn:hover{background:var(--bg4);color:var(--text2);border-color:var(--border3)}
+.tool-on{background:var(--accentbg);color:var(--accent3);border-color:var(--accentborder)}
+.kb-hint{margin-left:auto;font-size:11px;color:var(--text4)}
+
+/* CTX PANEL */
+.ctx{width:0;background:var(--bg2);border-left:1px solid var(--border);overflow:hidden;transition:width .22s cubic-bezier(.4,0,.2,1);flex-shrink:0;display:flex;flex-direction:column;margin-top:28px}
+.ctx.open{width:220px}
+.ctx-head{padding:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ctx-title{font-size:11px;font-weight:600;color:var(--text3);letter-spacing:.06em;text-transform:uppercase}
+.ctx-body{padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1}
+.ctx-card{padding:10px;border-radius:9px;border:1px solid var(--border);background:var(--bg3)}
+.ctx-lbl{font-size:10px;font-weight:600;color:var(--text4);letter-spacing:.06em;text-transform:uppercase;margin-bottom:5px}
+.ctx-val{font-size:14px;font-weight:600;color:var(--text)}
+.ctx-sub{font-size:11px;color:var(--text3);margin-top:1px}
+.mem-item{display:flex;align-items:flex-start;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);font-size:11.5px;color:var(--text2);line-height:1.4}
+.mem-item:last-child{border-bottom:none}
+.mem-dot{width:5px;height:5px;border-radius:50%;background:var(--accent3);margin-top:5px;flex-shrink:0}
+.endpoint-item{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:11px;color:var(--text3);border-bottom:1px solid var(--border)}
+.endpoint-item:last-child{border-bottom:none}
+.ep-method{font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:4px;flex-shrink:0}
+.ep-get{background:rgba(34,197,94,.12);color:var(--green)}
+.ep-post{background:rgba(59,130,246,.12);color:var(--blue)}
+
+/* TOAST */
+.toast{position:fixed;bottom:80px;right:20px;padding:9px 14px;background:var(--bg5);border:1px solid var(--border3);border-radius:9px;font-size:12.5px;color:var(--text);opacity:0;transform:translateY(8px);transition:all .22s;pointer-events:none;z-index:999;max-width:280px}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* LOADING SKELETON */
+.skel{height:12px;border-radius:6px;background:var(--bg4);animation:sk 1.4s ease-in-out infinite}
+@keyframes sk{0%,100%{opacity:.4}50%{opacity:.8}}
+</style>
+</head>
+<body>
+<div id="status-bar">
+  <div class="status-dot"></div>
+  <span id="status-text">Connecting to backend…</span>
+  <span id="status-url" style="opacity:.7;font-size:10.5px"></span>
+</div>
+
+<div class="shell" id="app">
+  <div class="sb" id="sb">
+    <div class="sb-top">
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <span class="brand-name">Dataset Analyzer</span>
+        <span class="brand-ver">v1</span>
+      </div>
+      <button class="ib" onclick="toggleSidebar()">☰</button>
+    </div>
+
+    <button class="new-btn" onclick="newChat()">＋ &nbsp;New conversation</button>
+
+    <div class="sb-section">Pinned</div>
+    <div id="pinned-chats"></div>
+    <div class="sb-section" style="margin-top:8px">Recent</div>
+    <div id="recent-chats"></div>
+
+    <div class="sb-spacer"></div>
+    <div class="sb-bottom">
+      <div class="user-row">
+        <div class="av av-u">JD</div>
+        <div style="flex:1;min-width:0">
+          <div class="u-name">Jamie Doe</div>
+          <div><span class="u-plan">Pro</span></div>
+        </div>
+        <button class="ib">⚙</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="ib" onclick="toggleSidebar()">☰</button>
+      <span class="tb-title" id="chat-title">New conversation</span>
+      <div class="model-pill" id="model-pill">
+        <div class="online-dot dot-amber" id="conn-dot"></div>
+        <span id="model-name">Connecting…</span>
+        <span style="font-size:10px;margin-left:2px;color:var(--text3)">▾</span>
+      </div>
+      <div class="mode-toggle">
+        <button class="mt-btn on" onclick="switchMode(this,'Chat')">Chat</button>
+        <button class="mt-btn" onclick="switchMode(this,'Agent')">Agent</button>
+        <button class="mt-btn" onclick="switchMode(this,'Research')">Research</button>
+      </div>
+      <button class="ib" onclick="toggleCtx()" title="Context panel">⊞</button>
+      <button class="ib" onclick="toggleTheme()" title="Theme">☀</button>
+    </div>
+
+    <div id="msgs" class="msgs" style="display:none"></div>
+
+    <div id="empty" class="empty">
+      <div class="empty-orb">✦</div>
+      <div class="empty-h">What shall we explore?</div>
+      <div class="empty-sub">Live backend connected — ask about Q4 data, products, customers, code, or revenue trends.</div>
+
+      <div class="ds-grid" id="dataset-buttons">
+        <div class="skel" style="height:52px;border-radius:9px"></div>
+        <div class="skel" style="height:52px;border-radius:9px"></div>
+        <div class="skel" style="height:52px;border-radius:9px"></div>
+      </div>
+
+      <div class="sugg-grid">
+        <button class="sugg" onclick="useSuggestion('Show me the Q4 KPI summary overview')">
+          <span class="sugg-icon">📊</span>
+          <div class="sugg-title">Q4 KPI summary</div>
+          <div class="sugg-desc">Revenue, retention, new customers</div>
+        </button>
+        <button class="sugg" onclick="useSuggestion('Break down sales by region in a table')">
+          <span class="sugg-icon">🗺</span>
+          <div class="sugg-title">Regional breakdown</div>
+          <div class="sugg-desc">Revenue by geography + churn</div>
+        </button>
+        <button class="sugg" onclick="useSuggestion('Show me top product performance')">
+          <span class="sugg-icon">📦</span>
+          <div class="sugg-title">Product performance</div>
+          <div class="sugg-desc">Top SKUs and growth rates</div>
+        </button>
+        <button class="sugg" onclick="useSuggestion('Write a Python function to calculate churn rate')">
+          <span class="sugg-icon">💻</span>
+          <div class="sugg-title">Churn calculator</div>
+          <div class="sugg-desc">Typed Python with weighted avg</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="input-zone">
+      <div class="input-box">
+        <div class="input-top">
+          <textarea class="ta" id="ta" rows="1" placeholder="Ask about your data…" onkeydown="handleKey(event)" oninput="onInput(this)"></textarea>
+          <button class="send" id="send-btn" onclick="sendMsg()">↑</button>
+        </div>
+        <div class="input-btm">
+          <button class="tool-btn" id="tool-web" onclick="toggleTool('web')">🌐 Web</button>
+          <button class="tool-btn" id="tool-code" onclick="toggleTool('code')">⟨/⟩ Code</button>
+          <button class="tool-btn" id="tool-files" onclick="toggleTool('files')">📎 Files</button>
+          <button class="tool-btn" id="tool-memory" onclick="toggleTool('memory')">🧠 Memory</button>
+          <span class="kb-hint">Enter ↵ send · Shift+Enter newline</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctx" id="ctx">
+    <div class="ctx-head">
+      <span class="ctx-title">Context</span>
+      <button class="ib" onclick="toggleCtx()">✕</button>
+    </div>
+    <div class="ctx-body">
+      <div class="ctx-card">
+        <div class="ctx-lbl">Connection</div>
+        <div class="ctx-val" id="ctx-conn" style="font-size:12px">—</div>
+        <div class="ctx-sub" id="ctx-latency">—</div>
+      </div>
+      <div class="ctx-card">
+        <div class="ctx-lbl">Session tokens</div>
+        <div class="ctx-val" id="ctx-tokens">0</div>
+        <div class="ctx-sub">of 128,000 used</div>
+      </div>
+      <div class="ctx-card">
+        <div class="ctx-lbl">Active tools</div>
+        <div class="ctx-sub" id="ctx-tools" style="margin-top:0;font-size:12px;color:var(--text2)">None</div>
+      </div>
+      <div class="ctx-card">
+        <div class="ctx-lbl">API Endpoints</div>
+        <div id="ctx-endpoints">
+          <div class="endpoint-item"><span class="ep-method ep-get">GET</span>/api/health</div>
+          <div class="endpoint-item"><span class="ep-method ep-get">GET</span>/api/data</div>
+          <div class="endpoint-item"><span class="ep-method ep-post">POST</span>/api/chat</div>
+          <div class="endpoint-item"><span class="ep-method ep-get">GET</span>/api/kpis</div>
+          <div class="endpoint-item"><span class="ep-method ep-get">GET</span>/api/memory</div>
+        </div>
+      </div>
+      <div class="ctx-card" style="flex:1">
+        <div class="ctx-lbl">Memory</div>
+        <div id="ctx-memory">
+          <div class="skel" style="height:11px;margin:6px 0"></div>
+          <div class="skel" style="height:11px;margin:6px 0;width:80%"></div>
+          <div class="skel" style="height:11px;margin:6px 0;width:90%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = "http://localhost:3001"; // ← change if running on different port
+let isDark=true, sbOpen=true, ctxOpen=false, busy=false;
+let activeTools=[], tokenCount=0, history=[];
+
+// ── CONNECTION CHECK ────────────────────────────────────────────────────────
+async function checkBackend() {
+  const bar = document.getElementById("status-bar");
+  const txt = document.getElementById("status-text");
+  const urlEl = document.getElementById("status-url");
+  const dot = document.getElementById("conn-dot");
+  const modelName = document.getElementById("model-name");
+  const ctxConn = document.getElementById("ctx-conn");
+  const ctxLat = document.getElementById("ctx-latency");
+
+  bar.className = "checking";
+  txt.textContent = "Connecting to backend…";
+  urlEl.textContent = API_BASE;
+
+  try {
+    const t0 = Date.now();
+    const res = await fetch(API_BASE + "/api/health", { signal: AbortSignal.timeout(3000) });
+    const data = await res.json();
+    const lat = Date.now() - t0;
+
+    bar.style.background = "#16a34a";
+    txt.textContent = "Backend connected · AI is ready";
+    dot.className = "online-dot dot-green";
+    modelName.textContent = "Dataset Analyzer";
+    ctxConn.textContent = "● Connected";
+    ctxConn.style.color = "var(--green)";
+    ctxLat.textContent = lat + "ms latency";
+
+    loadChatHistory();
+    loadMemory();
+    loadDatasetButtons();
+  } catch (e) {
+    bar.className = "offline";
+    txt.textContent = "Backend offline — start the server: npm start";
+    dot.className = "online-dot dot-red";
+    modelName.textContent = "Offline";
+    ctxConn.textContent = "✗ Disconnected";
+    ctxConn.style.color = "var(--red)";
+    ctxLat.textContent = "Run: node server.js";
+    loadFallbackUI();
+  }
+}
+
+// ── DATA LOADERS ────────────────────────────────────────────────────────────
+async function loadChatHistory() {
+  try {
+    const res = await fetch(API_BASE + "/api/chats");
+    const chats = await res.json();
+    const pinned = document.getElementById("pinned-chats");
+    const recent = document.getElementById("recent-chats");
+    pinned.innerHTML = "";
+    recent.innerHTML = "";
+    chats.forEach((c, i) => {
+      const el = document.createElement("div");
+      el.className = "ch-item" + (i === 0 ? " active" : "");
+      el.innerHTML = (c.pinned ? '<div class="ch-pin"></div>' : '<span style="width:5px;flex-shrink:0"></span>') + c.title;
+      el.onclick = () => {
+        document.querySelectorAll(".ch-item").forEach(x => x.classList.remove("active"));
+        el.classList.add("active");
+        document.getElementById("chat-title").textContent = c.title;
+        if (i === 0) loadDemoConversation();
+        else newChat();
+      };
+      (c.pinned ? pinned : recent).appendChild(el);
+    });
+  } catch(e) {}
+}
+
+async function loadMemory() {
+  try {
+    const res = await fetch(API_BASE + "/api/memory");
+    const items = await res.json();
+    const el = document.getElementById("ctx-memory");
+    el.innerHTML = items.map(m =>
+      `<div class="mem-item"><div class="mem-dot"></div><span>${m}</span></div>`
+    ).join("");
+  } catch(e) {}
+}
+
+async function loadDatasetButtons() {
+  try {
+    const res = await fetch(API_BASE + "/api/data");
+    const { datasets } = await res.json();
+    const el = document.getElementById("dataset-buttons");
+    const labels = {
+      regional_sales: { icon: "🗺", title: "Regional sales", desc: "Q4 by geography" },
+      kpi_summary: { icon: "📊", title: "KPI summary", desc: "6 top metrics" },
+      monthly_revenue: { icon: "📈", title: "Monthly revenue", desc: "H2 actual vs target" },
+      top_products: { icon: "📦", title: "Top products", desc: "Revenue & growth" },
+      customer_segments: { icon: "👥", title: "Segments", desc: "Enterprise / SMB" },
+    };
+    el.innerHTML = Object.entries(labels).slice(0, 6).map(([k, v]) =>
+      `<button class="ds-btn" onclick="loadDataset('${k}')">
+        <strong>${v.icon} ${v.title}</strong>${v.desc}
+      </button>`
+    ).join("");
+  } catch(e) {}
+}
+
+async function loadDataset(name) {
+  useSuggestion("Show me the " + name.replace(/_/g, " ") + " dataset");
+}
+
+async function loadDemoConversation() {
+  document.getElementById("empty").style.display = "none";
+  const area = document.getElementById("msgs");
+  area.style.display = "block";
+  area.innerHTML = "";
+  history = [];
+  renderMsg({ r: "user", t: "Show me the Q4 KPI summary overview" });
+  showTyping();
+  try {
+    const res = await fetch(API_BASE + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Show me the Q4 KPI summary overview", tools: [] })
+    });
+    const data = await res.json();
+    removeTyping();
+    renderAPIResponse(data);
+  } catch(e) {
+    removeTyping();
+    renderMsg({ r: "ai", t: "Backend offline. Start the server with: node server.js" });
+  }
+}
+
+function loadFallbackUI() {
+  document.getElementById("dataset-buttons").innerHTML =
+    `<div class="ds-btn" style="opacity:.5;grid-column:1/-1;text-align:center">Backend offline — run <code style="font-size:11px">node server.js</code></div>`;
+}
+
+// ── SEND MESSAGE ────────────────────────────────────────────────────────────
+async function sendMsg() {
+  const ta = document.getElementById("ta");
+  const text = ta.value.trim();
+  if (!text || busy) return;
+  busy = true;
+
+  document.getElementById("empty").style.display = "none";
+  const area = document.getElementById("msgs");
+  area.style.display = "block";
+  renderMsg({ r: "user", t: text });
+  history.push({ role: "user", content: text });
+  ta.value = ""; ta.style.height = "";
+  document.getElementById("send-btn").classList.remove("on");
+  showTyping();
+
+  try {
+    const res = await fetch(API_BASE + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, tools: activeTools, history })
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    removeTyping();
+    renderAPIResponse(data);
+    if (data.meta) {
+      tokenCount += data.meta.tokens_used || 0;
+      document.getElementById("ctx-tokens").textContent = tokenCount.toLocaleString();
+      document.getElementById("ctx-latency").textContent = (data.meta.latency_ms || 0) + "ms last call";
+    }
+  } catch(e) {
+    removeTyping();
+    renderMsg({ r: "ai", t: "Could not reach backend. Make sure the server is running at " + API_BASE });
+    showToast("Backend unreachable");
+  }
+  busy = false;
+}
+
+// ── RENDER API RESPONSE ─────────────────────────────────────────────────────
+function renderAPIResponse(data) {
+  if (data.type === "multi" && data.parts) {
+    data.parts.forEach((p, i) => {
+      setTimeout(() => renderPart(p, data.meta), i * 80);
+    });
+  } else {
+    renderPart(data, data.meta);
+  }
+}
+
+function renderPart(part, meta) {
+  const area = document.getElementById("msgs");
+  if (part.type === "text" && part.text) {
+    const row = makeRow("ai");
+    const bbl = makeBubble("ai");
+    bbl.textContent = part.text;
+    row.lastChild.appendChild(bbl);
+    if (meta) row.lastChild.appendChild(makeMeta(meta));
+    area.appendChild(row); area.scrollTop = area.scrollHeight;
+  } else if (part.type === "stats" && part.stats) {
+    const row = makeRow("ai");
+    const bbl = makeBubble("ai");
+    const sr = el("div", "stat-row");
+    part.stats.forEach(s => {
+      const sc = el("div", "stat-card");
+      sc.innerHTML = `<div class="stat-val">${s.v}</div><div class="stat-lbl">${s.l}</div>` +
+        (s.c ? `<div class="stat-chg ${s.up ? "up" : "dn"}">${s.up ? "▲" : "▼"} ${s.c}</div>` : "");
+      sr.appendChild(sc);
+    });
+    bbl.appendChild(sr);
+    row.lastChild.appendChild(bbl);
+    area.appendChild(row); area.scrollTop = area.scrollHeight;
+  } else if (part.type === "table" && part.rows) {
+    const row = makeRow("ai");
+    const bbl = makeBubble("ai");
+    if (part.meta && part.meta.title) { const p = el("p",""); p.textContent = part.meta.title; bbl.appendChild(p); }
+    const tw = el("div", "tbl-wrap");
+    const tbl = el("table", "");
+    const thead = el("thead", "");
+    thead.innerHTML = "<tr>" + part.headers.map(h => `<th>${h}</th>`).join("") + "</tr>";
+    const tbody = el("tbody", "");
+    part.rows.forEach(r => {
+      const tr = el("tr", "");
+      tr.innerHTML = r.map((c, i) => {
+        let style = "";
+        if (i >= 2) {
+          if (/^\+/.test(c) || /10[0-9]%/.test(c) || c === "✓ Beat") style = "color:var(--green)";
+          else if (/^-/.test(c) || c.endsWith("%") && parseFloat(c) > 5 || c === "✗ Miss") style = "color:var(--red)";
+        }
+        return `<td style="${style}">${c}</td>`;
+      }).join("");
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(thead); tbl.appendChild(tbody); tw.appendChild(tbl);
+    bbl.appendChild(tw);
+    row.lastChild.appendChild(bbl);
+    area.appendChild(row); area.scrollTop = area.scrollHeight;
+  } else if (part.type === "code" && part.code) {
+    const row = makeRow("ai");
+    const bbl = makeBubble("ai");
+    if (part.text) { const p = el("p",""); p.textContent = part.text; bbl.appendChild(p); }
+    const cb = el("div", "code-block");
+    const ch = el("div", "code-head");
+    const ld = el("div", "lang-dot");
+    ld.style.background = part.lang === "python" ? "#3b82f6" : part.lang === "typescript" ? "#0ea5e9" : "#22c55e";
+    const ll = el("span", "lang-label"); ll.textContent = part.lang || "code";
+    const cpb = el("button", "cp-btn"); cpb.textContent = "Copy";
+    cpb.onclick = () => { navigator.clipboard?.writeText(part.code || ""); cpb.textContent = "Copied!"; setTimeout(() => cpb.textContent = "Copy", 1500); };
+    ch.appendChild(ld); ch.appendChild(ll); ch.appendChild(cpb);
+    const cbody = el("div", "code-body"); cbody.textContent = part.code;
+    cb.appendChild(ch); cb.appendChild(cbody);
+    bbl.appendChild(cb);
+    row.lastChild.appendChild(bbl);
+    area.appendChild(row); area.scrollTop = area.scrollHeight;
+  } else if (part.type === "insight" && part.insight) {
+    const row = makeRow("ai");
+    const ic = el("div", "insight-card");
+    ic.innerHTML = `<div class="insight-label">✦ AI Insight</div><div class="insight-text">${part.insight}</div>`;
+    row.lastChild.appendChild(ic);
+    area.appendChild(row); area.scrollTop = area.scrollHeight;
+  }
+}
+
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+function el(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+function makeRow(role) {
+  const row = el("div", "msg-row " + role + " new");
+  const av = el("div", "m-av av-" + (role === "ai" ? "ai" : "u"));
+  av.textContent = role === "ai" ? "A" : "JD";
+  const col = el("div", ""); col.style.cssText = "display:flex;flex-direction:column;max-width:78%;min-width:0";
+  row.appendChild(av); row.appendChild(col);
+  return row;
+}
+
+function makeBubble(role) { return el("div", "bubble " + role); }
+
+function makeMeta(meta) {
+  const m = el("div", "msg-meta");
+  const now = new Date();
+  m.innerHTML = `${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}` +
+    (meta ? ` <span class="meta-model">${meta.model || "dataset-analyzer"}</span> <span class="meta-lat">${meta.latency_ms || 0}ms</span>` : "");
+  return m;
+}
+
+function renderMsg(m) {
+  const area = document.getElementById("msgs");
+  const row = makeRow(m.r);
+  const bbl = makeBubble(m.r);
+  bbl.textContent = m.t;
+  row.lastChild.appendChild(bbl);
+  const meta = el("div", "msg-meta");
+  const now = new Date();
+  meta.textContent = now.getHours() + ":" + String(now.getMinutes()).padStart(2,"0");
+  if (m.r === "user") meta.style.textAlign = "right";
+  row.lastChild.appendChild(meta);
+  area.appendChild(row); area.scrollTop = area.scrollHeight;
+}
+
+function showTyping() {
+  const area = document.getElementById("msgs");
+  const row = el("div", "typing-row"); row.id = "typr";
+  const av = el("div", "m-av av-ai"); av.textContent = "A"; av.style.color = "#fff";
+  const dots = el("div", "tdots");
+  dots.innerHTML = '<div class="td"></div><div class="td"></div><div class="td"></div>';
+  row.appendChild(av); row.appendChild(dots);
+  area.appendChild(row); area.scrollTop = area.scrollHeight;
+}
+function removeTyping() { const t = document.getElementById("typr"); if (t) t.remove(); }
+
+function handleKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  const ta = e.target;
+  setTimeout(() => { ta.style.height = ""; ta.style.height = Math.min(ta.scrollHeight, 110) + "px"; }, 0);
+}
+function onInput(ta) {
+  ta.style.height = ""; ta.style.height = Math.min(ta.scrollHeight, 110) + "px";
+  document.getElementById("send-btn").classList.toggle("on", ta.value.trim().length > 0);
+}
+function useSuggestion(text) {
+  const ta = document.getElementById("ta");
+  ta.value = text; onInput(ta); sendMsg();
+}
+function toggleSidebar() {
+  sbOpen = !sbOpen;
+  document.getElementById("sb").classList.toggle("collapsed", !sbOpen);
+}
+function toggleCtx() {
+  ctxOpen = !ctxOpen;
+  document.getElementById("ctx").classList.toggle("open", ctxOpen);
+}
+function toggleTheme() {
+  isDark = !isDark;
+  document.getElementById("app").classList.toggle("lm", !isDark);
+}
+function switchMode(btn, name) {
+  document.querySelectorAll(".mt-btn").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+  showToast("Switched to " + name + " mode");
+}
+function toggleTool(name) {
+  const btn = document.getElementById("tool-" + name);
+  btn.classList.toggle("tool-on");
+  const idx = activeTools.indexOf(name);
+  if (idx > -1) activeTools.splice(idx, 1); else activeTools.push(name);
+  document.getElementById("ctx-tools").textContent = activeTools.length ? activeTools.join(", ") : "None";
+}
+function newChat() {
+  document.getElementById("msgs").innerHTML = "";
+  document.getElementById("msgs").style.display = "none";
+  document.getElementById("empty").style.display = "flex";
+  document.getElementById("chat-title").textContent = "New conversation";
+  history = [];
+  document.getElementById("ta").focus();
+}
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+checkBackend();
+</script>
+</body>
+</html>
